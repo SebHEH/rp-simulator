@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TNY Simulator</title>
+<style>html,body{margin:0;height:100%;background:#f8f6f3;color:#2d2f2d}#m{display:grid;place-items:center;height:100%;padding:0 24px;text-align:center;font:700 17px Arial,sans-serif}</style>
+</head>
+<body>
+<div id="m" role="status">Loading the game</div>
+<script>
+(async function () {
+  function say(t) { document.getElementById('m').textContent = t; }
+  try {
+    var k = location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+    if (!k) return say('Open this game from Store Reports, on the Training page.');
+    if (!window.DecompressionStream || !window.crypto || !crypto.subtle) return say('This browser is too old for the game. Update it, or use another phone or a computer.');
+    var raw = Uint8Array.from(atob(k), function (c) { return c.charCodeAt(0); });
+    var key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    var r = await fetch('game.bin');
+    if (!r.ok) throw new Error('game.bin ' + r.status);
+    var b = await r.arrayBuffer();
+    var zip = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12));
+    var html = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(html); document.close();
+  } catch (e) { console.error(e); say('The game did not load. Check your signal, then open it again from Store Reports.'); }
+})();
+</script>
+</body>
+</html>
